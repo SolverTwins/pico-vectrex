@@ -570,6 +570,7 @@ static int loadState(const char *path) { return doState(path, true); }
 #define AUDIO_TRIM_BAND 300
 #endif
 #define HSTX_CUSHION 64
+#define DVI_CUSHION 1000    // PicoDVI: ~23 ms
 static inline int16_t applyGain(int x, int gainQ8)
 {
     int32_t v = (x * gainQ8) >> 8;
@@ -613,11 +614,16 @@ static void __noinline __not_in_flash_func(pushAudio)(const int16_t *buf, int n)
     if (!ext)
     {
 #if GR_PICODVI
-        if (Frens::Video::audioFreeSamples() >= AUDIOBUFFERSIZE - 1)
+        // A frame that takes longer than a displayed one is made up for by the next, which is
+        // not drawn, so its sound comes up to 16 ms late: that much has to be waiting here.
+        const int waiting = AUDIOBUFFERSIZE - 1 - Frens::Video::audioFreeSamples();
+        if (waiting < 8)
         {
-            for (int i = 0; i < HSTX_CUSHION * 4; i++)
+            for (int i = 0; i < DVI_CUSHION; i++)
                 Frens::Video::audioPush(0, 0);
         }
+        else if (waiting > DVI_CUSHION + AUDIO_TRIM_BAND)
+            n--;
 #else
         if (hstx_di_queue_get_level() == 0)
         {

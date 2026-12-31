@@ -1,4 +1,5 @@
-# For RP2350 boards with PSRAM. In this repository MACHINE has one value for each program of it
+# Consoles for RP2350 boards with PSRAM. MACHINE chooses the program:
+# EXTRA_CMAKE_ARGS=-DMACHINE=a7800 ./bld.sh ...
 
 cmake_minimum_required(VERSION 3.13)
 
@@ -96,6 +97,7 @@ file(GLOB HC_SRC CONFIGURE_DEPENDS core/*.c ${MACHINE}/*.c ${MACHINE}/*.cpp)
 add_executable(${projectname}
     main.cpp
     splash.cpp
+    splash_gfx.cpp
     ${HC_SRC}
     DefaultSS444.c
     DefaultSS555.c
@@ -316,6 +318,7 @@ if(HW_CONFIG EQUAL 7)
     target_compile_definitions(dvi INTERFACE FRENS_TMDS_8_7_IN_FLASH=1)
 endif()
 add_subdirectory(pico_lib/util)
+set(FRENS_GFX_MENU 1) # the graphical menu, see pico_shared/menu_gfx.h
 add_subdirectory(pico_shared)
 add_subdirectory(tusb_xinput xinput_host)
 

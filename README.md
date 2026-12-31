@@ -12,7 +12,14 @@ A **Waveshare RP2350-PiZero** (HW_CONFIG 7) with 8 MB of PSRAM soldered on, with
 
 The picture goes to HDMI, or to an ILI9341 panel when one is connected: [wiring and touch](https://github.com/SolverTwins/pico-bootLoader-extra/blob/main/docs/SCREEN.md).
 
-**Overclock:** 504 MHz at 1.70 V, well above the official limits of the RP2350. Not every chip will take it. You use it at your own risk.
+> **Overclock: read this first.** The program runs the RP2350 at 504 MHz and 1.70 V. That voltage is far outside its specification and can damage the board in the long run. Not every chip starts at that speed. And not every screen shows the picture: some do it well, on others it shakes or drops out, and some televisions show nothing at all. You use it at your own risk; a heatsink helps with the heat, not with the voltage.
+
+## Version 0.9.6
+
+- Frank Hoedemakers' new graphical menu, from pico_shared v1.0.
+- More sound is kept ready, against the crackling that came whenever a picture took too long.
+
+**It has not been tried on a board yet**, only on a PC and in a simulator of the board. The version before it is in the branch `v0.9.5`.
 
 ## Installing
 

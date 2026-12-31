@@ -1,5 +1,5 @@
 diff --git a/dvi/dma.cpp b/dvi/dma.cpp
-index cf45a83..85aab97 100644
+index e9dbcb1..fbca01e 100644
 --- a/dvi/dma.cpp
 +++ b/dvi/dma.cpp
 @@ -45,8 +45,10 @@ namespace dvi
@@ -28,7 +28,7 @@ index 33b3000..c47deaa 100644
          void start();
          void stop();
 diff --git a/dvi/dvi.cpp b/dvi/dvi.cpp
-index 61d9a24..fd8b65e 100644
+index 40cce1d..92fd6b0 100644
 --- a/dvi/dvi.cpp
 +++ b/dvi/dvi.cpp
 @@ -10,8 +10,27 @@
@@ -197,8 +197,26 @@ index 61d9a24..fd8b65e 100644
          }
          if (enable)
          {
+@@ -556,6 +604,17 @@ namespace dvi
+         validTMDSQueue_.enque({first, count, dstTMDS});
+     }
+ 
++#if PICO_RP2350
++    void __not_in_flash_func(DVI::convertWideRow)(int first, int count, const uint16_t *src, int width, bool rgb555)
++    {
++        const uint32_t t0 = time_us_32();
++        auto dstTMDS = freeTMDSQueue_.deque();
++        rowsWaitUs_ += time_us_32() - t0;
++        encodeTMDSWideRow(dstTMDS->data(), timing_->hActivePixels / N_CHAR_PER_WORD, src, width, rgb555);
++        validTMDSQueue_.enque({first, count, dstTMDS});
++    }
++#endif
++
+     void
+     DVI::encodeLine12bppScaled16_7(TMDSBuffer *dst, int line, const uint16_t *src, size_t size,
+                                    int srcPixelOfs, int dstPixelOfs, int dstPixels)
 diff --git a/dvi/dvi.h b/dvi/dvi.h
-index b357a5b..d3ab3c4 100644
+index 39a778c..2550ccd 100644
 --- a/dvi/dvi.h
 +++ b/dvi/dvi.h
 @@ -25,7 +25,12 @@ namespace dvi
@@ -215,10 +233,12 @@ index b357a5b..d3ab3c4 100644
          void registerIRQThisCore();
          void unregisterIRQThisCore();
  
-@@ -43,6 +48,13 @@ namespace dvi
+@@ -43,6 +48,15 @@ namespace dvi
          // One row of `width` pixels (a multiple of 4), pixel doubled and centred
          // between black borders, shown on the `count` output lines from `first`.
          void __not_in_flash_func(convertScanBuffer12bppRows)(int first, int count, const uint16_t *src, int width);
++        // the same for a row of 321 to 640 pixels, RGB444 or RGB555, over the whole width (RP2350)
++        void convertWideRow(int first, int count, const uint16_t *src, int width, bool rgb555);
 +        // Encoding from an interrupt: the DMA interrupt pends irqNum every time
 +        // it hands a TMDS buffer back, so a handler on that (lower-priority)
 +        // interrupt can encode the next rows while hasFreeTMDSBuffer(), and
@@ -229,7 +249,7 @@ index b357a5b..d3ab3c4 100644
          uint32_t getFrameCounter() const
          {
              return frameCounter_;
-@@ -78,6 +90,10 @@ namespace dvi
+@@ -78,6 +92,10 @@ namespace dvi
  
      private:
          PIO pio_;
@@ -240,7 +260,7 @@ index b357a5b..d3ab3c4 100644
          const Config *config_{};
          const Timing *timing_{};
          BlankSettings blankSettings_;
-@@ -90,7 +106,9 @@ namespace dvi
+@@ -90,7 +108,9 @@ namespace dvi
  
          DMA dma_;
  
@@ -251,7 +271,7 @@ index b357a5b..d3ab3c4 100644
  
          template <class T>
          struct ResultBuffer
-@@ -161,6 +179,7 @@ namespace dvi
+@@ -162,6 +182,7 @@ namespace dvi
          util::Queue<TMDSBuffer *> freeTMDSQueue_{N_BUFFERS};
          TMDSBuffer *curTMDSBuffer_{};
          int curLast_ = 0; // the last output line of curTMDSBuffer_
@@ -301,10 +321,18 @@ index b5c755d..22dea25 100644
          return &dynamicTiming;
         // return &timing640x480p60_;
 diff --git a/dvi/tmds_encode.cpp b/dvi/tmds_encode.cpp
-index 353a383..cafd6a3 100644
+index 353a383..b647c99 100644
 --- a/dvi/tmds_encode.cpp
 +++ b/dvi/tmds_encode.cpp
-@@ -168,7 +168,14 @@ namespace dvi
+@@ -7,6 +7,7 @@
+ 
+ #include <pico.h>
+ #include "hardware/interp.h"
++#include "hardware/structs/sio.h"
+ #include <assert.h>
+ 
+ #include <stdio.h>
+@@ -168,7 +169,14 @@ namespace dvi
      /////////////////////////////////////////////////////////////////////
      namespace
      {
@@ -319,4 +347,109 @@ index 353a383..cafd6a3 100644
 +            = {
  #include "tmds_table_scale16_7.h"
          };
+ 
+@@ -238,4 +246,92 @@ namespace dvi
+         encodeTMDSChannelScaled16_7(dstTMDS + chStride * 1, src, w, 4);
+         encodeTMDSChannelScaled16_7(dstTMDS + chStride * 2, src, w, 8);
+     }
++#if PICO_RP2350
++    /////////////////////////////////////////////////////////////////////
++    // A row of 321 to 640 pixels over the 640 of the line. The pixels are
++    // not doubled as in the encoders above: each output pixel shows the part
++    // of the row it covers, a mix of two source pixels where it covers two,
++    // so no column is lost and all are equally wide (text of 384 pixel
++    // pictures). The SIO's TMDS encoder makes the symbols, two pixels at a
++    // time, so it takes no longer than the tables.
++    namespace
++    {
++        inline __attribute__((always_inline)) uint32_t spread555(uint32_t p) { return (p | p << 16) & 0x03e07c1f; }
++        inline __attribute__((always_inline)) uint32_t spread444(uint32_t p) { return (p | p << 12) & 0x000f0f0f; }
++        // weights that add up to 32 (555) or 16 (444) make each colour a field of 10 or 8 bits
++        inline __attribute__((always_inline)) uint32_t to565of555(uint32_t v) { return (v >> 5 & 0x001f) | (v >> 4 & 0xf800) | (v >> 20 & 0x07e0); }
++        inline __attribute__((always_inline)) uint32_t to565of444(uint32_t v) { return (v >> 3 & 0x001f) | (v & 0xf800) | (v >> 13 & 0x07e0); }
++
++        struct WideOut
++        {
++            uint32_t *p;
++            size_t stride;
++            inline __attribute__((always_inline)) void two(uint32_t a, uint32_t b)
++            {
++                sio_hw->tmds_wdata = a | b << 16;
++                p[0] = sio_hw->tmds_peek_double_l0;
++                p[stride] = sio_hw->tmds_peek_double_l1;
++                p[2 * stride] = sio_hw->tmds_pop_double_l2;
++                p++;
++            }
++        };
++
++        template <bool RGB555>
++        inline __attribute__((always_inline)) void wideRow(WideOut o, const uint16_t *src, uint32_t w)
++        {
++            constexpr uint32_t one = RGB555 ? 32 : 16;
++            const auto in = [](uint32_t p) __attribute__((always_inline)) { return RGB555 ? spread555(p) : spread444(p); };
++            const auto out = [](uint32_t v) __attribute__((always_inline)) { return RGB555 ? to565of555(v) : to565of444(v); };
++            if (w == 384)
++            {
++                // 3 pixels over 5: a, 2/3 a + 1/3 b, b, 1/3 b + 2/3 c, c
++                constexpr uint32_t k = RGB555 ? 21 : 11, l = one - k;
++                for (int i = 0; i < 64; i++, src += 6)
++                {
++                    const uint32_t a = in(src[0]), b = in(src[1]), c = in(src[2]);
++                    const uint32_t d = in(src[3]), e = in(src[4]), f = in(src[5]);
++                    o.two(out(a * one), out(a * k + b * l));
++                    o.two(out(b * one), out(b * l + c * k));
++                    o.two(out(c * one), out(d * one));
++                    o.two(out(d * k + e * l), out(e * one));
++                    o.two(out(e * l + f * k), out(f * one));
++                }
++                return;
++            }
++            // any other width: output pixel i covers i * w to (i + 1) * w, in 640ths of a source pixel
++            uint32_t at = 0, x = 0, a = in(src[0]), first = 0;
++            const uint32_t scale = (one << 16) / w + 1;
++            for (int i = 0; i < 640; i++)
++            {
++                uint32_t v;
++                at += w;
++                if (at < 640)
++                    v = a * one;
++                else
++                {
++                    at -= 640; // so much of it is in the next pixel
++                    const uint32_t b = ++x < w ? in(src[x]) : a, q = at * scale >> 16;
++                    v = a * (one - q) + b * q;
++                    a = b;
++                }
++                if (i & 1)
++                    o.two(first, out(v));
++                else
++                    first = out(v);
++            }
++        }
++    }
++
++    void __not_in_flash_func(encodeTMDSWideRow)(uint32_t *dstTMDS, size_t stride, const uint16_t *src, int w, bool rgb555)
++    {
++        // RGB565: blue on lane 0, green on 1, red on 2; two pixels in a word
++        sio_hw->tmds_ctrl = SIO_TMDS_CTRL_CLEAR_BALANCE_BITS | 5u << SIO_TMDS_CTRL_PIX_SHIFT_LSB |
++                            4u << SIO_TMDS_CTRL_L2_NBITS_LSB | 5u << SIO_TMDS_CTRL_L1_NBITS_LSB | 4u << SIO_TMDS_CTRL_L0_NBITS_LSB |
++                            8u << SIO_TMDS_CTRL_L2_ROT_LSB | 3u << SIO_TMDS_CTRL_L1_ROT_LSB | 13u << SIO_TMDS_CTRL_L0_ROT_LSB;
++        if (rgb555)
++            wideRow<true>({dstTMDS, stride}, src, (uint32_t)w);
++        else
++            wideRow<false>({dstTMDS, stride}, src, (uint32_t)w);
++    }
++#endif
+ }
+diff --git a/dvi/tmds_encode.h b/dvi/tmds_encode.h
+index 5b587bd..b6ad222 100644
+--- a/dvi/tmds_encode.h
++++ b/dvi/tmds_encode.h
+@@ -13,6 +13,7 @@ namespace dvi
+     void encodeTMDSChannel16bpp(uint32_t *dstTMDS, const uint32_t *srcPixel, size_t n,
+                                 int shift, int bits);
+ 
++    void encodeTMDSWideRow(uint32_t *dstTMDS, size_t stride, const uint16_t *src, int w, bool rgb555); // RP2350, 321 to 640 pixels
+     void encodeTMDS_RGB565(uint32_t *dstTMDS, const uint16_t *srcPixel, size_t w);
+     void encodeTMDS_RGB555(uint32_t *dstTMDS, const uint16_t *srcPixel, size_t w);
  
