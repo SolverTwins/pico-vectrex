@@ -1,0 +1,16 @@
+build/
+releases/
+releases_bl/
+*.log
+*.uf2
+__pycache__/
+/pico_shared/
+/pico_lib/
+/tusb_xinput/
+# never: ROMs, BIOS files, discs
+*.zip
+*.7z
+*.rom
+*.chd
+*.pld
+*.dsk
