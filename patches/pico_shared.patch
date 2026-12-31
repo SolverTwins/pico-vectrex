@@ -1886,6 +1886,19 @@ index 263ed41..701c3e1 100644
      FRESULT fr;
      // No FIL here on purpose: it is 592 bytes and this frame lives for the
      // whole menu, on a 3 KB stack. File access goes through helpers that take
+diff --git a/menu_gfx.cpp b/menu_gfx.cpp
+index 39b849b..681607a 100644
+--- a/menu_gfx.cpp
++++ b/menu_gfx.cpp
+@@ -29,7 +29,7 @@ namespace MenuGfx
+     };
+ 
+     // GLASS: the bits of a pixel that hold the darkened picture; the menu has the others
+-#if HSTX
++#if FRENS_FB_RGB555
+     constexpr frens_pixel_t PICTURE = 0x1CE7; // the low 3 of 5 bits
+     constexpr frens_pixel_t MENU = 0x6318;
+ #else
 diff --git a/nespad.cpp b/nespad.cpp
 index a5ae0a6..695f014 100644
 --- a/nespad.cpp
