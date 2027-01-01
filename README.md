@@ -14,11 +14,15 @@ The picture goes to HDMI, or to an ILI9341 panel when one is connected: [wiring 
 
 > **Overclock: read this first.** The program runs the RP2350 at 504 MHz and 1.70 V. That voltage is far outside its specification and can damage the board in the long run. Not every chip starts at that speed. And not every screen shows the picture: some do it well, on others it shakes or drops out, and some televisions show nothing at all. You use it at your own risk; a heatsink helps with the heat, not with the voltage.
 
-## Version 0.10
+## Version 0.11
+
+- **About**, in the settings, and the day and the hour the program was made.
+
+**It has not been tried on a board yet**, only on a PC and, some programs, in a simulator of the board. The sources of the version before it are in the history, and those of 0.9.6 in the branch `v0.9.6`.
+
+Since 0.10:
 
 - **About**, in the settings: the machine, with games moving on its screen, and who made each part. The idea and the style are Frank Hoedemakers'.
-
-**It has not been tried on a board yet**, only on a PC and, some programs, in a simulator of the board. The version before it is in the branch `v0.9.6`.
 
 ## Installing
 
