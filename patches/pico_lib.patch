@@ -303,10 +303,22 @@ index 367a882..0fe1ddb 100644
      pio_sm_set_enabled(pio, sm, false);
  }
 diff --git a/dvi/timing.cpp b/dvi/timing.cpp
-index b5c755d..22dea25 100644
+index b5c755d..0672876 100644
 --- a/dvi/timing.cpp
 +++ b/dvi/timing.cpp
-@@ -34,6 +34,13 @@ namespace dvi
+@@ -22,7 +22,11 @@ namespace dvi
+             .vSyncPolarity = false,
+             .vFrontPorch = 10,
+             .vSyncWidth = 2,
++#if DVI_50HZ // the same lines, and 105 blank ones more
++            .vBackPorch = 138,
++#else
+             .vBackPorch = 33,
++#endif
+             .vActiveLines = 480,
+ 
+             .bitClockKHz = 252000, // placeholder; real value substituted at retrieval
+@@ -34,6 +38,13 @@ namespace dvi
          static Timing dynamicTiming;
          dynamicTiming = timing640x480p60_;
          uint32_t hz = clock_get_hz(clk_sys);

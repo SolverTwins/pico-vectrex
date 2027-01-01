@@ -14,12 +14,11 @@ La imagen sale por HDMI, o por una pantalla ILI9341 si está conectada: [cablead
 
 > **Overclock: lee esto antes.** El programa pone el RP2350 a 504 MHz y 1,70 V. Ese voltaje queda muy fuera de lo que especifica el fabricante y a la larga puede dañar la placa. No todos los chips arrancan a esa velocidad. Y no todas las pantallas dan imagen: unas van bien, en otras tiembla o se corta, y algunas teles no enseñan nada. Lo usas bajo tu responsabilidad; un disipador ayuda con el calor, no con el voltaje.
 
-## Versión 0.9.6
+## Versión 0.10
 
-- El menú gráfico nuevo de Frank Hoedemakers, de pico_shared v1.0.
-- Se guarda más sonido por adelantado, contra los chasquidos que salían cuando una imagen tardaba demasiado.
+- **About**, en los ajustes: la máquina, con juegos moviéndose en la pantalla, y quién ha hecho cada parte. La idea y el estilo son de Frank Hoedemakers.
 
-**Todavía no se ha probado en una placa**, solo en el PC y en un simulador de la placa. La versión anterior está en la rama `v0.9.5`.
+**Todavía no se ha probado en una placa**, solo en el PC y, algunos programas, en un simulador de la placa. La versión anterior está en la rama `v0.9.6`.
 
 ## Instalar
 
